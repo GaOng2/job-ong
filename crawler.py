@@ -16,33 +16,60 @@ HEADERS = {
 }
 
 # ==========================================
-# 2. 맞춤형 필터링 & 블랙리스트
+# 2. 네임밸류 화이트리스트 & 블랙리스트
 # ==========================================
+# 이 목록 중 하나라도 기업명/공고에 포함되어야 통과 (잡알리오는 자동 통과)
+NAME_VALUE_WHITELIST = [
+    # 주요 대기업 및 그룹사
+    "삼성", "SK", "현대", "기아", "LG", "롯데", "포스코", "POSCO", "한화", "GS",
+    "HD현대", "신세계", "이마트", "KT", "CJ", "한진", "대한항공", "두산", "LS",
+    "효성", "코오롱", "DL", "대림", "DB", "KCC", "LX", "영원무역", "세아", "태광",
+    "금호", "호반", "중흥", "부영", "셀트리온", "유한양행", "녹십자", "종근당", "대웅",
+    # 주요 소비재 / 식품 / 유통 / 뷰티 중견·대기업
+    "아모레", "농심", "오뚜기", "대상", "삼양", "하이트진로", "동원", "SPC", "풀무원",
+    "빙그레", "매일유업", "오리온", "쿠팡", "올리브영", "무신사", "컬리", "배달의민족", "우아한형제들",
+    # 주요 IT / 플랫폼 / 게임 / 엔터
+    "네이버", "NAVER", "카카오", "KAKAO", "토스", "비바리퍼블리카", "당근", "야놀자",
+    "넥슨", "넷마블", "엔씨소프트", "크래프톤", "펄어비스", "컴투스", "하이브", "HYBE",
+    "SM엔터", "JYP", "YG", "스튜디오드래곤", "티빙", "쏘카", "직방", "리디",
+    # 금융권 (은행, 증권, 카드, 보험, 캐피탈)
+    "은행", "증권", "카드", "캐피탈", "생명", "화재", "손해보험", "자산운용", "금융",
+    "KB", "신한", "하나", "우리", "NH", "IBK", "미래에셋", "한국투자", "교보", "메리츠",
+    # 공공기관 / 공기업 / 주요 협회 / 재단
+    "공사", "공단", "진흥원", "공제회", "공제조합", "협회", "재단", "중앙회", "거래소", "결제원",
+    # 대형 로펌 / 4대 회계법인
+    "김앤장", "Kim & Chang", "광장", "태평양", "세종", "율촌", "화우",
+    "삼일", "삼정", "안진", "한영", "PwC", "KPMG", "Deloitte", "EY"
+]
+
+# 무조건 제외할 직무 / 업종 / 조건
 BLACKLIST = [
-    # 고용형태 & 근무조건 제외
+    # 고용형태 & 근무조건
     "체험형", "파견", "도급", "계약직", "단기", "아르바이트", "알바",
-    "교대", "3교대", "2교대", "야간", "주말근무",
-    # 영업 / CS / 매장 / 서비스직 제외
-    "영업", "세일즈", "B2B", "B2C", "CS", "고객상담", "콜센터",
-    "인바운드", "아웃바운드", "매장", "판매", "캐셔", "홍보관",
+    "교대", "3교대", "2교대", "야간", "주말근무", "단시간",
+    # 생산 / 제조 / 현장 / 기술 / 물류 / 운전
+    "생산", "제조", "전장", "공정", "품질", "QC", "QA", "현장", "시공",
+    "건축", "토목", "설비", "공무", "전기", "기계", "설치", "무대", "조명",
+    "오퍼레이터", "안전관리", "환경관리", "시설관리", "미화", "경비", "보안요원",
+    "운전", "승무원", "기사", "배송", "배차", "물류센터", "운송", "창고",
+    # 영업 / CS / TM / 매장 / 병원 / 서비스
+    "영업", "세일즈", "B2B", "B2C", "CS", "고객상담", "콜센터", "TM", "OB",
+    "인바운드", "아웃바운드", "텔레마케팅", "매장", "판매", "캐셔", "홍보관",
     "주방", "조리", "홀서빙", "바리스타", "영양사", "위생",
-    # 운전 / 물류 / 현장 / 기술 / 건축 제외
-    "운전", "승무원", "기사", "배송", "배차", "물류센터", "생산직",
-    "현장", "시공", "건축", "토목", "설비", "공무", "전기", "기계",
-    "안전관리", "환경관리", "시설관리", "미화", "경비", "보안요원",
-    "손해사정", "보험", "설계사", "인테리어", "CAD", "품질", "QC", "QA",
-    # 개발 / IT 엔지니어 / R&D 직군 전면 제외
+    "피부과", "치과", "의원", "병원", "간호", "코디네이터", "물리치료",
+    "손해사정", "설계사", "인테리어", "CAD", "노동조합", "노조", "경리", "보조",
+    # 개발 / IT 엔지니어 / R&D / 디자인
     "개발", "백엔드", "프론트엔드", "풀스택", "SW", "소프트웨어",
     "엔지니어", "DevOps", "클라우드", "서버", "iOS", "Android", "안드로이드",
-    "앱개발", "웹개발", "머신러닝", "딥러닝", "DBA", "임베디드", "펌웨어",
-    "하드웨어", "회로", "기구설계", "연구개발", "R&D", "연구원", "디자이너"
+    "머신러닝", "딥러닝", "DBA", "임베디드", "펌웨어", "하드웨어",
+    "회로", "기구설계", "연구개발", "R&D", "연구원", "디자이너", "영상편집"
 ]
 
 LOCATION_OK = ["서울", "경기", "인천", "수도권", "전국", "판교", "분당", "강남", "여의도", "광화문", "마곡"]
 
 PRIORITY_KEYWORDS = [
     "기획", "운영", "PM", "마케팅", "데이터", "GA", "HR", "인사", "채용",
-    "교육", "경영지원", "총무", "회계", "재무", "재경", "행사", "프로젝트", "전략", "신사업", "사무"
+    "교육", "경영지원", "총무", "회계", "재무", "재경", "행사", "프로젝트", "전략", "신사업", "사무", "AX"
 ]
 
 LANG_KEYWORDS = ["토익", "TOEIC", "오픽", "OPIC", "토스", "어학", "영어능통", "영어필수"]
@@ -56,37 +83,44 @@ def decode_html(res):
         return res.content.decode("cp949", errors="replace")
 
 
-def evaluate_job(title: str, company: str, location: str, extra: str = ""):
-    """블랙리스트 제외, 지역 확인, 카테고리 및 우선순위 태깅"""
+def evaluate_job(source: str, title: str, company: str, location: str, extra: str = ""):
+    """네임밸류 검증 + 블랙리스트 제외 + 지역 확인 + 카테고리 태깅"""
     full_text = f"{title} {company} {extra}"
+    full_lower = full_text.lower()
 
-    # 깨진 문자열(\ufffd)만 정확히 필터링
+    # 깨진 문자열 필터링
     if "\ufffd" in title or "\ufffd" in company:
         return None
 
-    # 1) 블랙리스트 제외
-    full_lower = full_text.lower()
+    # 1) 블랙리스트 직무/조건 우선 제외
     for bad in BLACKLIST:
         if bad.lower() in full_lower:
             return None
 
-    # 2) 수도권 필터
+    # 2) 네임밸류 검증 (잡알리오는 공공기관이므로 무조건 통과)
+    if source != "잡알리오":
+        company_and_title = f"{company} {title}"
+        is_name_value = any(nv.lower() in company_and_title.lower() for nv in NAME_VALUE_WHITELIST)
+        if not is_name_value:
+            return None
+
+    # 3) 수도권 필터
     if location and not any(loc in location for loc in LOCATION_OK):
         return None
 
-    # 3) 카테고리 분류
+    # 4) 카테고리 분류
     if "채용형" in full_text or ("인턴" in full_text and "전환" in full_text):
         category = "채용형 인턴"
-    elif any(k in full_text for k in ["공채", "공개채용", "신입사원", "대졸신입", "정규직 신입"]):
+    elif any(k in full_text for k in ["공채", "공개채용", "신입사원", "대졸신입", "정규직 신입", "신입"]):
         category = "신입 공채"
     else:
         category = "경력무관·주니어"
 
-    # 4) ★강력추천 태깅
+    # 5) ★강력추천 태깅
     matched_skills = [k for k in PRIORITY_KEYWORDS if k in full_text]
     is_priority = len(matched_skills) > 0
 
-    # 5) 어학 확인 태그
+    # 6) 어학 확인 태그
     need_lang = any(k.lower() in full_lower for k in LANG_KEYWORDS)
 
     return {
@@ -98,12 +132,12 @@ def evaluate_job(title: str, company: str, location: str, extra: str = ""):
 
 
 # ==========================================
-# 3. 사이트별 크롤러 (대기업·중견·공기업)
+# 3. 사이트별 크롤러
 # ==========================================
 def crawl_saramin():
-    """사람인: 대기업(0), 중견기업(1), 공사/공기업(4), 코스피/코스닥(5,6)"""
+    """사람인: 대기업·중견·공기업·코스피 (중소기업 코드 0 제거)"""
     jobs = []
-    url = "https://www.saramin.co.kr/zf_user/search/recruit?searchType=search&company_cd=0%2C1%2C4%2C5%2C6&exp_cd=1&loc_mcd=101000%2C102000%2C108000&panel_type=&search_optional_item=y&search_done=y&panel_count=y&preview=y&recruitPage=1&recruitSort=reg_dt&recruitPageCount=40"
+    url = "https://www.saramin.co.kr/zf_user/search/recruit?searchType=search&company_cd=1%2C4%2C5&exp_cd=1&loc_mcd=101000%2C102000%2C108000&recruitPage=1&recruitSort=reg_dt&recruitPageCount=50"
     try:
         res = requests.get(url, headers=HEADERS, timeout=10)
         soup = BeautifulSoup(decode_html(res), "lxml")
@@ -291,7 +325,7 @@ def send_telegram(message: str):
 
 
 # ==========================================
-# 6. 메인 실행부 (금일 지원 가능 공고 전체 브리핑)
+# 6. 메인 실행부
 # ==========================================
 def main():
     raw_jobs = []
@@ -307,26 +341,24 @@ def main():
             continue
         seen_urls.add(job["url"])
 
-        eval_res = evaluate_job(job["title"], job["company"], job["location"], job["extra"])
+        eval_res = evaluate_job(job["source"], job["title"], job["company"], job["location"], job["extra"])
         if not eval_res:
             continue
 
         job.update(eval_res)
-        # 노션에는 중복 쌓이지 않게 신규 공고만 저장
         if job["url"] not in existing_urls:
             save_to_notion(job)
             job["is_new"] = True
         else:
             job["is_new"] = False
 
-        # 텔레그램은 금일 지원 가능한 공고라면 기존 공고도 모두 포함
         today_jobs.append(job)
 
     today_jobs.sort(key=lambda x: (not x["is_priority"], not x["is_new"], x["category"]))
 
     today_str = datetime.now().strftime("%Y-%m-%d")
     if not today_jobs:
-        send_telegram(f"🌅 <b>[{today_str} 아침 채용 브리핑]</b>\n오늘은 조건에 맞는 지원 가능 공고가 없습니다.")
+        send_telegram(f"🌅 <b>[{today_str} 아침 채용 브리핑]</b>\n오늘은 조건에 맞는 네임밸류 공고가 없습니다.")
         return
 
     lines = [f"🌅 <b>[{today_str} 아침 채용 브리핑]</b> (지원가능 {len(today_jobs)}건)\n"]
