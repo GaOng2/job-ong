@@ -1,6 +1,6 @@
 import os
 import requests
-from datetime import datetime
+from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
 # ==========================================
@@ -18,7 +18,6 @@ HEADERS = {
 # ==========================================
 # 2. 네임밸류 화이트리스트 & 블랙리스트
 # ==========================================
-# 이 목록 중 하나라도 기업명/공고에 포함되어야 통과 (잡알리오는 자동 통과)
 NAME_VALUE_WHITELIST = [
     # 주요 대기업 및 그룹사
     "삼성", "SK", "현대", "기아", "LG", "롯데", "포스코", "POSCO", "한화", "GS",
@@ -42,7 +41,6 @@ NAME_VALUE_WHITELIST = [
     "삼일", "삼정", "안진", "한영", "PwC", "KPMG", "Deloitte", "EY"
 ]
 
-# 무조건 제외할 직무 / 업종 / 조건
 BLACKLIST = [
     # 고용형태 & 근무조건
     "체험형", "파견", "도급", "계약직", "단기", "아르바이트", "알바",
@@ -88,16 +86,15 @@ def evaluate_job(source: str, title: str, company: str, location: str, extra: st
     full_text = f"{title} {company} {extra}"
     full_lower = full_text.lower()
 
-    # 깨진 문자열 필터링
     if "\ufffd" in title or "\ufffd" in company:
         return None
 
-    # 1) 블랙리스트 직무/조건 우선 제외
+    # 1) 블랙리스트 제외
     for bad in BLACKLIST:
         if bad.lower() in full_lower:
             return None
 
-    # 2) 네임밸류 검증 (잡알리오는 공공기관이므로 무조건 통과)
+    # 2) 네임밸류 검증 (잡알리오는 공공기관이므로 자동 통과)
     if source != "잡알리오":
         company_and_title = f"{company} {title}"
         is_name_value = any(nv.lower() in company_and_title.lower() for nv in NAME_VALUE_WHITELIST)
@@ -132,10 +129,9 @@ def evaluate_job(source: str, title: str, company: str, location: str, extra: st
 
 
 # ==========================================
-# 3. 사이트별 크롤러
+# 3. 사이트별 크롤러 (6개 채널)
 # ==========================================
 def crawl_saramin():
-    """사람인: 대기업·중견·공기업·코스피 (중소기업 코드 0 제거)"""
     jobs = []
     url = "https://www.saramin.co.kr/zf_user/search/recruit?searchType=search&company_cd=1%2C4%2C5&exp_cd=1&loc_mcd=101000%2C102000%2C108000&recruitPage=1&recruitSort=reg_dt&recruitPageCount=50"
     try:
@@ -159,7 +155,6 @@ def crawl_saramin():
 
 
 def crawl_jobkorea():
-    """잡코리아: 대기업(1), 중견기업(2), 공기업(4)"""
     jobs = []
     url = "https://www.jobkorea.co.kr/Search/?stext=%EC%8B%A0%EC%9E%85&careerType=1%2C4&coType=1%2C2%2C4&local=I000%2CB000%2CK000&ord=RegDtDesc"
     try:
@@ -182,7 +177,6 @@ def crawl_jobkorea():
 
 
 def crawl_incruit():
-    """인크루트: 대기업·중견·공기업 신입"""
     jobs = []
     url = "https://job.incruit.com/jobdb_list/searchjob.asp?ct=3&ty=1&cd=1&rgn2=11&rgn2=14&rgn2=18"
     try:
@@ -204,7 +198,6 @@ def crawl_incruit():
 
 
 def crawl_jobalio():
-    """잡알리오(공공기관): 정규직/채용형인턴"""
     jobs = []
     url = "https://job.alio.go.kr/recruit.do?pageNo=1&work_type=R1010&work_type=R1040"
     try:
@@ -228,8 +221,39 @@ def crawl_jobalio():
     return jobs
 
 
+def crawl_jasoseol():
+    """자소설닷컴: 공채 달력 API (헤더 보강 및 POST/GET 자동 대응)"""
+    jobs = []
+    start_dt = datetime.now().strftime("%Y-%m-%dT00:00:00+09:00")
+    end_dt = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%dT23:59:59+09:00")
+    url = "https://jasoseol.com/employment/calendar_list.json"
+    js_headers = {
+        **HEADERS,
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://jasoseol.com/recruit",
+        "Origin": "https://jasoseol.com",
+        "X-Requested-With": "XMLHttpRequest"
+    }
+    try:
+        res = requests.post(url, headers=js_headers, json={"start_time": start_dt, "end_time": end_dt}, timeout=10)
+        if res.status_code != 200 or not res.text.strip().startswith("{"):
+            res = requests.get(url, headers=js_headers, params={"start_time": start_dt[:10], "end_time": end_dt[:10]}, timeout=10)
+        if res.status_code == 200 and res.text.strip().startswith("{"):
+            data = res.json()
+            for item in data.get("employment", [])[:60]:
+                company = item.get("name", "")
+                title = item.get("title", "")
+                emp_id = item.get("id", "")
+                link = f"https://jasoseol.com/recruit/{emp_id}"
+                jobs.append({"source": "자소설닷컴", "company": company, "title": title, "location": "", "extra": "공채 신입", "url": link})
+        else:
+            print(f"[자소설닷컴 안내] 응답 코드 {res.status_code} (서버 차단 또는 구조 변경)")
+    except Exception as e:
+        print(f"[자소설닷컴 오류] {e}")
+    return jobs
+
+
 def crawl_catch():
-    """캐치(CATCH): 대기업/중견 신입 공채"""
     jobs = []
     url = "https://www.catch.co.kr/NCS/RecruitSearch"
     try:
@@ -325,11 +349,11 @@ def send_telegram(message: str):
 
 
 # ==========================================
-# 6. 메인 실행부
+# 6. 메인 실행부 (가독성 개선 & 빈 카테고리 명시)
 # ==========================================
 def main():
     raw_jobs = []
-    for crawler in [crawl_jobalio, crawl_saramin, crawl_jobkorea, crawl_incruit, crawl_catch]:
+    for crawler in [crawl_jobalio, crawl_jasoseol, crawl_saramin, crawl_jobkorea, crawl_incruit, crawl_catch]:
         raw_jobs.extend(crawler())
 
     existing_urls = get_existing_notion_urls()
@@ -357,20 +381,24 @@ def main():
     today_jobs.sort(key=lambda x: (not x["is_priority"], not x["is_new"], x["category"]))
 
     today_str = datetime.now().strftime("%Y-%m-%d")
-    if not today_jobs:
-        send_telegram(f"🌅 <b>[{today_str} 아침 채용 브리핑]</b>\n오늘은 조건에 맞는 네임밸류 공고가 없습니다.")
-        return
+    lines = [f"🌅 <b>[{today_str} 아침 채용 브리핑]</b> (총 {len(today_jobs)}건)\n"]
 
-    lines = [f"🌅 <b>[{today_str} 아침 채용 브리핑]</b> (지원가능 {len(today_jobs)}건)\n"]
     for cat in ["신입 공채", "채용형 인턴", "경력무관·주니어"]:
         cat_jobs = [j for j in today_jobs if j["category"] == cat]
+        lines.append(f"━━━━━━━━━━━━━━━━\n📌 <b>[{cat}] ({len(cat_jobs)}건)</b>\n")
+
         if not cat_jobs:
+            lines.append("• 오늘은 해당하는 공고가 없습니다.\n")
             continue
-        lines.append(f"\n📌 <b>[{cat}] ({len(cat_jobs)}건)</b>")
+
         for j in cat_jobs[:15]:
             star = "⭐️ " if j["is_priority"] else "• "
             lang = " <code>[어학확인]</code>" if j["need_lang"] else ""
-            lines.append(f"{star}<b>{j['company']}</b> - <a href=\"{j['url']}\">{j['title']}</a> ({j['source']}){lang}")
+            # 기업명과 공고 링크를 줄바꿈하고, 공고마다 빈 줄 추가
+            lines.append(
+                f"{star}<b>{j['company']}</b> ({j['source']}){lang}\n"
+                f"└ <a href=\"{j['url']}\">{j['title']}</a>\n"
+            )
 
     send_telegram("\n".join(lines))
     print(f"완료: 총 {len(today_jobs)}건 브리핑 발송")
