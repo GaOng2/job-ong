@@ -1,0 +1,30 @@
+name: Daily Job Crawler
+
+on:
+  schedule:
+    # UTC 22:30 = 한국시간(KST) 매일 아침 07:30
+    - cron: '30 22 * * *'
+  workflow_dispatch: # 원할 때 수동으로 'Run workflow' 버튼 눌러 테스트 가능
+
+jobs:
+  run-crawler:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 불러오기
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: 크롤러 실행
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
+        run: python crawler.py
