@@ -129,7 +129,7 @@ def crawl_incruit():
     url = "https://job.incruit.com/jobdb_list/searchjob.asp?ct=3&ty=1&cd=1&rgn2=11&rgn2=14&rgn2=18"
     try:
         res = requests.get(url, headers=HEADERS, timeout=10)
-        res.encoding = "utf-8"
+        res.encoding = "cp949"
         soup = BeautifulSoup(res.text, "lxml")
         for item in soup.select(".c_row"):
             title_el = item.select_one(".cell_mid .cl_top a")
