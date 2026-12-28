@@ -16,7 +16,7 @@ HEADERS = {
 }
 
 # ==========================================
-# 2. 맞춤형 필터링 & 블랙리스트 (대폭 강화)
+# 2. 맞춤형 필터링 & 블랙리스트
 # ==========================================
 BLACKLIST = [
     # 고용형태 & 근무조건 제외
@@ -60,11 +60,11 @@ def evaluate_job(title: str, company: str, location: str, extra: str = ""):
     """블랙리스트 제외, 지역 확인, 카테고리 및 우선순위 태깅"""
     full_text = f"{title} {company} {extra}"
 
-    # 깨진 문자열 필터링
-    if "" in title or "" in company:
+    # 깨진 문자열(\ufffd)만 정확히 필터링
+    if "\ufffd" in title or "\ufffd" in company:
         return None
 
-    # 1) 블랙리스트 제외 (대소문자 무시)
+    # 1) 블랙리스트 제외
     full_lower = full_text.lower()
     for bad in BLACKLIST:
         if bad.lower() in full_lower:
@@ -98,12 +98,11 @@ def evaluate_job(title: str, company: str, location: str, extra: str = ""):
 
 
 # ==========================================
-# 3. 사이트별 크롤러 (대기업·중견·공기업 엄격 제한)
+# 3. 사이트별 크롤러 (대기업·중견·공기업)
 # ==========================================
 def crawl_saramin():
-    """사람인: 대기업(0), 중견기업(1), 공사/공기업(4), 코스피/코스닥(5,6)만 수집"""
+    """사람인: 대기업(0), 중견기업(1), 공사/공기업(4), 코스피/코스닥(5,6)"""
     jobs = []
-    # 중소기업/스타트업 코드 제외, 대기업·중견·공기업·상장사만 지정
     url = "https://www.saramin.co.kr/zf_user/search/recruit?searchType=search&company_cd=0%2C1%2C4%2C5%2C6&exp_cd=1&loc_mcd=101000%2C102000%2C108000&panel_type=&search_optional_item=y&search_done=y&panel_count=y&preview=y&recruitPage=1&recruitSort=reg_dt&recruitPageCount=40"
     try:
         res = requests.get(url, headers=HEADERS, timeout=10)
@@ -126,7 +125,7 @@ def crawl_saramin():
 
 
 def crawl_jobkorea():
-    """잡코리아: 대기업(1), 중견기업(2), 공기업(4) 신입·경력무관"""
+    """잡코리아: 대기업(1), 중견기업(2), 공기업(4)"""
     jobs = []
     url = "https://www.jobkorea.co.kr/Search/?stext=%EC%8B%A0%EC%9E%85&careerType=1%2C4&coType=1%2C2%2C4&local=I000%2CB000%2CK000&ord=RegDtDesc"
     try:
@@ -149,7 +148,7 @@ def crawl_jobkorea():
 
 
 def crawl_incruit():
-    """인크루트: 대기업·중견·공기업 신입 (인코딩 자동 복구)"""
+    """인크루트: 대기업·중견·공기업 신입"""
     jobs = []
     url = "https://job.incruit.com/jobdb_list/searchjob.asp?ct=3&ty=1&cd=1&rgn2=11&rgn2=14&rgn2=18"
     try:
@@ -171,7 +170,7 @@ def crawl_incruit():
 
 
 def crawl_jobalio():
-    """잡알리오(공공기관 채용정보시스템): 정규직/채용형인턴"""
+    """잡알리오(공공기관): 정규직/채용형인턴"""
     jobs = []
     url = "https://job.alio.go.kr/recruit.do?pageNo=1&work_type=R1010&work_type=R1040"
     try:
@@ -192,25 +191,6 @@ def crawl_jobalio():
             jobs.append({"source": "잡알리오", "company": company, "title": title, "location": location, "extra": "공기업 공공기관", "url": link})
     except Exception as e:
         print(f"[잡알리오 오류] {e}")
-    return jobs
-
-
-def crawl_jasoseol():
-    """자소설닷컴: 공채 달력 API"""
-    jobs = []
-    today = datetime.now().strftime("%Y-%m-%d")
-    url = f"https://jasoseol.com/employment/calendar_list.json?start_time={today}&end_time={today}"
-    try:
-        res = requests.get(url, headers=HEADERS, timeout=10)
-        data = res.json()
-        for item in data.get("employment", [])[:40]:
-            company = item.get("name", "")
-            title = item.get("title", "")
-            emp_id = item.get("id", "")
-            link = f"https://jasoseol.com/recruit/{emp_id}"
-            jobs.append({"source": "자소설닷컴", "company": company, "title": title, "location": "", "extra": "공채 대기업 중견", "url": link})
-    except Exception as e:
-        print(f"[자소설닷컴 오류] {e}")
     return jobs
 
 
@@ -235,11 +215,10 @@ def crawl_catch():
 
 
 # ==========================================
-# 4. 노션 DB 중복 체크 & 자동 적재 (에러 진단 포함)
+# 4. 노션 DB 중복 체크 & 자동 적재
 # ==========================================
 def get_existing_notion_urls():
     if not NOTION_TOKEN or not NOTION_DB_ID:
-        print("[노션 경고] NOTION_TOKEN 또는 NOTION_DB_ID가 비어 있습니다.")
         return set()
     url = f"https://api.notion.com/v1/databases/{NOTION_DB_ID}/query"
     headers = {
@@ -312,19 +291,19 @@ def send_telegram(message: str):
 
 
 # ==========================================
-# 6. 메인 실행부
+# 6. 메인 실행부 (금일 지원 가능 공고 전체 브리핑)
 # ==========================================
 def main():
     raw_jobs = []
-    for crawler in [crawl_jobalio, crawl_saramin, crawl_jobkorea, crawl_incruit, crawl_jasoseol, crawl_catch]:
+    for crawler in [crawl_jobalio, crawl_saramin, crawl_jobkorea, crawl_incruit, crawl_catch]:
         raw_jobs.extend(crawler())
 
     existing_urls = get_existing_notion_urls()
-    new_jobs = []
+    today_jobs = []
     seen_urls = set()
 
     for job in raw_jobs:
-        if job["url"] in existing_urls or job["url"] in seen_urls:
+        if job["url"] in seen_urls:
             continue
         seen_urls.add(job["url"])
 
@@ -333,19 +312,26 @@ def main():
             continue
 
         job.update(eval_res)
-        new_jobs.append(job)
-        save_to_notion(job)
+        # 노션에는 중복 쌓이지 않게 신규 공고만 저장
+        if job["url"] not in existing_urls:
+            save_to_notion(job)
+            job["is_new"] = True
+        else:
+            job["is_new"] = False
 
-    new_jobs.sort(key=lambda x: (not x["is_priority"], x["category"]))
+        # 텔레그램은 금일 지원 가능한 공고라면 기존 공고도 모두 포함
+        today_jobs.append(job)
+
+    today_jobs.sort(key=lambda x: (not x["is_priority"], not x["is_new"], x["category"]))
 
     today_str = datetime.now().strftime("%Y-%m-%d")
-    if not new_jobs:
-        send_telegram(f"🌅 <b>[{today_str} 아침 채용 브리핑]</b>\n오늘은 조건에 맞는 신규 공고가 없습니다.")
+    if not today_jobs:
+        send_telegram(f"🌅 <b>[{today_str} 아침 채용 브리핑]</b>\n오늘은 조건에 맞는 지원 가능 공고가 없습니다.")
         return
 
-    lines = [f"🌅 <b>[{today_str} 아침 채용 브리핑]</b> (신규 {len(new_jobs)}건)\n"]
+    lines = [f"🌅 <b>[{today_str} 아침 채용 브리핑]</b> (지원가능 {len(today_jobs)}건)\n"]
     for cat in ["신입 공채", "채용형 인턴", "경력무관·주니어"]:
-        cat_jobs = [j for j in new_jobs if j["category"] == cat]
+        cat_jobs = [j for j in today_jobs if j["category"] == cat]
         if not cat_jobs:
             continue
         lines.append(f"\n📌 <b>[{cat}] ({len(cat_jobs)}건)</b>")
@@ -355,7 +341,7 @@ def main():
             lines.append(f"{star}<b>{j['company']}</b> - <a href=\"{j['url']}\">{j['title']}</a> ({j['source']}){lang}")
 
     send_telegram("\n".join(lines))
-    print(f"완료: 총 {len(new_jobs)}건 수집 및 발송")
+    print(f"완료: 총 {len(today_jobs)}건 브리핑 발송")
 
 
 if __name__ == "__main__":
